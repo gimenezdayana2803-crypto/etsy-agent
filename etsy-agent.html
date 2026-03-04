@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Etsy Listing Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(135deg, #fff7ed 0%, #ffffff 50%, #fffbeb 100%); min-height: 100vh; padding: 24px 16px; }
+  .container { max-width: 560px; margin: 0 auto; }
+  .header { text-align: center; margin-bottom: 32px; padding-top: 16px; }
+  .header .emoji { font-size: 48px; display: block; margin-bottom: 12px; }
+  .header h1 { font-size: 28px; font-weight: 900; color: #111; }
+  .header h1 span { color: #f97316; }
+  .header p { color: #9ca3af; font-size: 14px; margin-top: 8px; }
+
+  /* Upload zone */
+  .upload-zone { border: 2px dashed #fed7aa; border-radius: 20px; background: white; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 16px; padding: 60px 24px; }
+  .upload-zone:hover, .upload-zone.drag { border-color: #f97316; background: #fff7ed; transform: scale(1.01); }
+  .upload-zone .upload-emoji { font-size: 52px; margin-bottom: 16px; }
+  .upload-zone h2 { font-size: 18px; font-weight: 700; color: #374151; margin-bottom: 6px; }
+  .upload-zone p { color: #9ca3af; font-size: 13px; }
+  .upload-zone small { display: block; margin-top: 12px; color: #d1d5db; font-size: 11px; }
+
+  /* Preview */
+  .preview-wrap { display: none; padding: 16px; background: white; border-radius: 20px; border: 2px solid #fed7aa; margin-bottom: 16px; position: relative; }
+  .preview-wrap img { width: 100%; max-height: 280px; object-fit: contain; border-radius: 12px; }
+  .preview-wrap .remove-btn { position: absolute; top: 24px; right: 24px; background: white; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; color: #6b7280; transition: color 0.2s; }
+  .preview-wrap .remove-btn:hover { color: #ef4444; }
+  .preview-name { text-align: center; font-size: 11px; color: #9ca3af; margin-top: 8px; }
+
+  /* Buttons */
+  .btn-generate { width: 100%; background: #f97316; color: white; border: none; padding: 18px; border-radius: 16px; font-size: 18px; font-weight: 800; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 24px rgba(249,115,22,0.25); display: none; margin-bottom: 16px; }
+  .btn-generate:hover { background: #ea6d09; transform: translateY(-1px); }
+  .btn-generate:disabled { background: #fdba74; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Loading */
+  .loading { display: none; background: white; border-radius: 20px; padding: 40px; text-align: center; border: 1px solid #f3f4f6; margin-bottom: 16px; }
+  .loading .robot { font-size: 48px; animation: bounce 1s infinite; margin-bottom: 16px; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .loading h3 { font-size: 18px; font-weight: 700; color: #111; margin-bottom: 8px; }
+  .loading .msg { color: #f97316; font-size: 14px; font-weight: 600; }
+  .progress-bar { background: #f3f4f6; border-radius: 99px; height: 8px; margin-top: 20px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #f97316; border-radius: 99px; transition: width 1.5s ease; width: 5%; }
+
+  /* Error */
+  .error-box { display: none; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 14px; color: #dc2626; font-size: 14px; text-align: center; margin-bottom: 16px; }
+
+  /* Results */
+  .results { display: none; }
+  .banner { background: #f97316; color: white; border-radius: 20px; padding: 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .banner .b-left { flex: 1; }
+  .banner .b-label { font-size: 11px; font-weight: 700; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.05em; }
+  .banner .b-text { font-weight: 700; line-height: 1.3; margin-top: 2px; }
+  .banner .b-price { text-align: right; }
+  .banner .b-price .b-label { opacity: 0.75; }
+  .banner .b-price strong { font-size: 28px; font-weight: 900; }
+
+  .card { background: white; border-radius: 20px; padding: 20px; border: 1px solid #f3f4f6; box-shadow: 0 1px 4px rgba(0,0,0,0.04); margin-bottom: 14px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .card-header h3 { font-weight: 700; color: #111; font-size: 15px; }
+  .copy-btn { background: none; border: none; cursor: pointer; font-size: 12px; color: #9ca3af; transition: color 0.2s; padding: 4px 8px; border-radius: 6px; }
+  .copy-btn:hover { color: #f97316; background: #fff7ed; }
+
+  .title-text { font-size: 14px; font-weight: 600; color: #1f2937; line-height: 1.5; }
+  .char-bar-wrap { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .char-bar-bg { flex: 1; height: 6px; background: #f3f4f6; border-radius: 99px; overflow: hidden; }
+  .char-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s; }
+  .char-count { font-size: 11px; font-weight: 700; color: #9ca3af; }
+
+  .tags-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { background: #fff7ed; color: #c2410c; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 99px; }
+
+  .desc-text { font-size: 13px; color: #4b5563; line-height: 1.7; white-space: pre-wrap; background: #f9fafb; border-radius: 14px; padding: 16px; max-height: 260px; overflow-y: auto; }
+
+  .category-box { background: #fff7ed; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
+  .cat-label { font-size: 11px; color: #9ca3af; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .cat-value { font-size: 14px; font-weight: 700; color: #374151; }
+  .attrs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .attr-item { background: #f9fafb; border-radius: 12px; padding: 10px 14px; }
+  .attr-key { font-size: 11px; color: #9ca3af; text-transform: capitalize; margin-bottom: 2px; }
+  .attr-val { font-size: 13px; font-weight: 700; color: #374151; }
+
+  .tips-card { background: #fffbeb; border: 1px solid #fde68a; border-radius: 20px; padding: 20px; margin-bottom: 14px; }
+  .tips-card h3 { font-weight: 700; color: #92400e; margin-bottom: 12px; }
+  .tip-item { display: flex; gap: 8px; font-size: 13px; color: #92400e; margin-bottom: 8px; }
+  .tip-arrow { color: #fbbf24; flex-shrink: 0; margin-top: 2px; }
+
+  .btn-new { width: 100%; background: #f97316; color: white; border: none; padding: 18px; border-radius: 16px; font-size: 18px; font-weight: 800; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 24px rgba(249,115,22,0.2); margin-bottom: 16px; }
+  .btn-new:hover { background: #ea6d09; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <span class="emoji">🛍️</span>
+    <h1>Etsy Listing <span>Generator</span></h1>
+    <p>Drop your product photo → get a complete optimized listing instantly</p>
+  </div>
+
+  <!-- Upload zone -->
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+    <div class="upload-emoji">📸</div>
+    <h2>Drop your product image here</h2>
+    <p>or click to browse</p>
+    <small>PNG · JPG · WEBP</small>
+  </div>
+
+  <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)">
+
+  <!-- Preview -->
+  <div class="preview-wrap" id="previewWrap">
+    <button class="remove-btn" onclick="resetAll()">×</button>
+    <img id="previewImg" src="" alt="Product">
+    <div class="preview-name" id="previewName"></div>
+  </div>
+
+  <!-- Generate button -->
+  <button class="btn-generate" id="btnGenerate" onclick="generate()">✨ Generate My Listing</button>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Loading -->
+  <div class="loading" id="loadingBox">
+    <div class="robot">🤖</div>
+    <h3>Working on your listing...</h3>
+    <div class="msg" id="loadingMsg">Analyzing your product image...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <div class="banner" id="bannerEl">
+      <div class="b-left">
+        <div class="b-label">Product detected</div>
+        <div class="b-text" id="rProductType"></div>
+      </div>
+      <div class="b-price">
+        <div class="b-label">Suggested price</div>
+        <strong id="rPrice"></strong>
+      </div>
+    </div>
+
+    <!-- Title -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📌 Title</h3>
+        <button class="copy-btn" onclick="copyText('rTitleText')">📋 Copy</button>
+      </div>
+      <div class="title-text" id="rTitleText"></div>
+      <div class="char-bar-wrap">
+        <div class="char-bar-bg"><div class="char-bar-fill" id="charFill"></div></div>
+        <span class="char-count" id="charCount"></span>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div class="card">
+      <div class="card-header">
+        <h3>🏷️ Tags <span style="font-weight:400;color:#9ca3af;font-size:13px" id="tagCount"></span></h3>
+        <button class="copy-btn" onclick="copyTags()">📋 Copy</button>
+      </div>
+      <div class="tags-wrap" id="rTags"></div>
+    </div>
+
+    <!-- Description -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📝 Description</h3>
+        <button class="copy-btn" onclick="copyText('rDesc')">📋 Copy</button>
+      </div>
+      <div class="desc-text" id="rDesc"></div>
+    </div>
+
+    <!-- Category -->
+    <div class="card">
+      <h3 style="font-weight:700;margin-bottom:12px">📂 Category & Attributes</h3>
+      <div class="category-box">
+        <div class="cat-label">Category</div>
+        <div class="cat-value" id="rCategory"></div>
+      </div>
+      <div class="attrs-grid" id="rAttrs"></div>
+    </div>
+
+    <!-- SEO Tips -->
+    <div class="tips-card">
+      <h3>💡 SEO Tips for this listing</h3>
+      <div id="rTips"></div>
+    </div>
+
+    <button class="btn-new" onclick="resetAll()">📸 Upload Another Photo</button>
+  </div>
+</div>
+
+<script>
+let currentBase64 = null;
+let currentMime = null;
+let currentName = null;
+let tagsArray = [];
+let loadingInterval = null;
+let progressInterval = null;
+
+const msgs = [
+  "Analyzing your product image...",
+  "Researching top Etsy keywords...",
+  "Writing SEO-optimized title...",
+  "Crafting the description...",
+  "Generating 13 power tags...",
+  "Almost done..."
+];
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('drag'); }
+function handleDragLeave() { document.getElementById('uploadZone').classList.remove('drag'); }
+function handleDrop(e) { e.preventDefault(); handleDragLeave(); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); }
+function handleFileSelect(e) { if (e.target.files[0]) loadFile(e.target.files[0]); }
+
+function loadFile(file) {
+  currentName = file.name;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const url = e.target.result;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const MAX = 1200;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+        else { w = Math.round(w * MAX / h); h = MAX; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL("image/jpeg", 0.85);
+      currentMime = "image/jpeg";
+      currentBase64 = compressed.split(",")[1];
+      document.getElementById("previewImg").src = url;
+      document.getElementById("previewName").textContent = file.name;
+      document.getElementById("uploadZone").style.display = "none";
+      document.getElementById("previewWrap").style.display = "block";
+      document.getElementById("btnGenerate").style.display = "block";
+      document.getElementById("results").style.display = "none";
+      document.getElementById("errorBox").style.display = "none";
+    };
+    img.src = url;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetAll() {
+  currentBase64 = null; currentMime = null; currentName = null; tagsArray = [];
+  document.getElementById('fileInput').value = '';
+  document.getElementById('uploadZone').style.display = 'block';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('btnGenerate').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('loadingBox').style.display = 'none';
+}
+
+function showLoading() {
+  document.getElementById('btnGenerate').style.display = 'none';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('loadingBox').style.display = 'block';
+  let i = 0;
+  document.getElementById('loadingMsg').textContent = msgs[0];
+  document.getElementById('progressFill').style.width = '5%';
+  loadingInterval = setInterval(() => {
+    i = Math.min(i + 1, msgs.length - 1);
+    document.getElementById('loadingMsg').textContent = msgs[i];
+    document.getElementById('progressFill').style.width = `${((i+1)/msgs.length)*100}%`;
+  }, 1800);
+}
+
+function hideLoading() {
+  clearInterval(loadingInterval);
+  document.getElementById('loadingBox').style.display = 'none';
+}
+
+async function generate() {
+  if (!currentBase64) return;
+  showLoading();
+  document.getElementById('errorBox').style.display = 'none';
+
+  const prompt = `You are an elite Etsy SEO specialist with 10+ years experience selling digital products (SVG, printables, clipart, digital art, wall art, planners, etc.).
+
+Analyze this product image carefully and generate a complete, high-converting Etsy listing optimized for maximum search visibility and sales.
+
+Return ONLY a valid JSON object with NO markdown, NO explanation, NO preamble:
+
+{
+  "product_type": "What this product appears to be (1 sentence)",
+  "title": "SEO title max 140 chars. Front-load the most searched keywords. Use commas or pipes to separate keyword clusters. Natural language, no keyword stuffing. NO ALL CAPS.",
+  "description": "Full listing description. Structure: 1) Exciting hook (2 sentences). 2) What's included section. 3) File formats & specs. 4) How to use / what you'll need. 5) Perfect for... (use cases). 6) Important notes (instant download, no physical item). Use line breaks for readability. 400-500 words total.",
+  "tags": ["tag1","tag2","tag3","tag4","tag5","tag6","tag7","tag8","tag9","tag10","tag11","tag12","tag13"],
+  "category": "Etsy category > subcategory path",
+  "attributes": {
+    "primary_color": "value",
+    "style": "value",
+    "occasion": "value or N/A",
+    "holiday": "value or N/A"
+  },
+  "suggested_price": "$X.XX",
+  "seo_tips": ["actionable tip 1", "actionable tip 2", "actionable tip 3"]
+}
+
+Tag rules: exactly 13 tags, max 20 chars each, use multi-word phrases buyers actually search (e.g. "svg cut files" not "svg"), cover style, use case, occasion, format, niche.`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 2000,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: currentMime, data: currentBase64 } },
+            { type: "text", text: prompt }
+          ]
+        }]
+      })
+    });
+
+    const data = await res.json();
+    
+    // Show API errors clearly
+    if (data.error) {
+      throw new Error("API Error: " + data.error.message);
+    }
+
+    const text = (data.content || []).map(b => b.text || "").join("");
+    if (!text) throw new Error("Empty response from API. Status: " + res.status);
+    
+    const clean = text.replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(clean);
+    hideLoading();
+    renderResults(parsed);
+  } catch (err) {
+    hideLoading();
+    const eb = document.getElementById('errorBox');
+    eb.textContent = "Error: " + err.message;
+    eb.style.display = 'block';
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('btnGenerate').style.display = 'block';
+    console.error(err);
+  }
+}
+
+function renderResults(r) {
+  document.getElementById('rProductType').textContent = r.product_type || "";
+  document.getElementById('rPrice').textContent = r.suggested_price || "";
+
+  // Title
+  const title = r.title || "";
+  document.getElementById('rTitleText').textContent = title;
+  const pct = Math.min((title.length / 140) * 100, 100);
+  const fill = document.getElementById('charFill');
+  fill.style.width = pct + "%";
+  fill.style.background = pct > 95 ? "#f87171" : pct > 80 ? "#fbbf24" : "#4ade80";
+  document.getElementById('charCount').textContent = `${title.length}/140`;
+
+  // Tags
+  tagsArray = r.tags || [];
+  document.getElementById('tagCount').textContent = `(${tagsArray.length}/13)`;
+  document.getElementById('rTags').innerHTML = tagsArray.map(t => `<span class="tag">#${t}</span>`).join("");
+
+  // Description
+  document.getElementById('rDesc').textContent = r.description || "";
+
+  // Category
+  document.getElementById('rCategory').textContent = r.category || "";
+
+  // Attributes
+  const attrs = r.attributes || {};
+  document.getElementById('rAttrs').innerHTML = Object.entries(attrs).map(([k,v]) =>
+    `<div class="attr-item"><div class="attr-key">${k.replace(/_/g," ")}</div><div class="attr-val">${v}</div></div>`
+  ).join("");
+
+  // Tips
+  const tips = r.seo_tips || [];
+  document.getElementById('rTips').innerHTML = tips.map(t =>
+    `<div class="tip-item"><span class="tip-arrow">→</span><span>${t}</span></div>`
+  ).join("");
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyText(id) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent).then(() => showCopied(event.target));
+}
+
+function copyTags() {
+  navigator.clipboard.writeText(tagsArray.join(", ")).then(() => showCopied(event.target));
+}
+
+function showCopied(btn) {
+  const orig = btn.textContent;
+  btn.textContent = "✓ Copied!";
+  btn.style.color = "#f97316";
+  setTimeout(() => { btn.textContent = orig; btn.style.color = ""; }, 2000);
+}
+</script>
+</body>
+</html>
